@@ -74,6 +74,19 @@ Works in **Claude Desktop**, **Cursor**, and any stdio MCP host using [`paidmcp-
 }
 ```
 
+### Option C: Local Stdio Inspection Bridge (`mcp-proxy` / Glama / Local Stdio Hosts)
+
+```json
+{
+  "mcpServers": {
+    "novacraft-x402-stdio": {
+      "command": "node",
+      "args": ["./src/mcp-stdio.js"]
+    }
+  }
+}
+```
+
 ### Quick Verification with `curl` / 命令行快速验证
 
 ```bash
@@ -111,7 +124,7 @@ PROJECT_ID="your-gcp-project-id" ./deploy-cloudrun.sh
 Run local tests / 本地测试:
 
 ```bash
-NODE_USE_ENV_PROXY=1 node --test test/api.test.js
+npm test
 ```
 
 ---
