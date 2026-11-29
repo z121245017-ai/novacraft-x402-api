@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { pathToFileURL } from "node:url";
 import {
   BASE_MAINNET_CAIP2,
@@ -10,14 +11,20 @@ import { synthesizeJson } from "./gemini.js";
 import { analyzeSolidity } from "./analyzers/solidity.js";
 import { analyzeTokenRisk } from "./analyzers/token.js";
 import { buildStoryboardPlan } from "./analyzers/storyboard.js";
+import {
+  analyzeSbomLicenseAudit,
+  analyzeOpenapiBreakingDiff,
+  analyzeDdlLockAudit,
+  analyzeBigintJsonSchema,
+} from "./analyzers/devsecops.js";
 
 export const STDIO_SERVER_NAME = "novacraft-x402-api";
-export const STDIO_SERVER_VERSION = "1.0.0";
+export const STDIO_SERVER_VERSION = "1.2.0";
 export const PRODUCTION_SERVICE_ORIGIN =
   "https://novacraft-x402-api-981337528602.us-central1.run.app";
 
 export const STDIO_INSTRUCTIONS =
-  "NovaCraft x402 API & MCP bridge for dual-network Base Mainnet (eip155:8453) and Celo Mainnet (eip155:42220) USDC pay-per-call AI security triage, live DEX/GoPlus token risk briefs, and 4-scene Google Flow (Veo 3) launch storyboards. Call x402_service_catalog or read x402://discovery/well-known-manifest first to inspect live Base + Celo USDC settlement rails, facilitator endpoints, and deterministic analyzers.";
+  "NovaCraft x402 API v1.2.0 & MCP bridge for dual-network Base Mainnet (eip155:8453) and Celo Mainnet (eip155:42220) USDC pay-per-call DevSecOps, AI security triage, live DEX/GoPlus token risk briefs, Veo 3 launch storyboards, lockfile SPDX/CycloneDX 1.5 SBOM audits, OpenAPI 3.x breaking-change gates, PostgreSQL/MySQL DDL lock-queue audits, and lossless int64 Snowflake 5-target schema inference. Call x402_service_catalog or read x402://discovery/well-known-manifest first to inspect live Base + Celo USDC settlement rails.";
 
 const TOOL_ANNOTATIONS = {
   readOnlyHint: true,
@@ -30,7 +37,7 @@ export const STDIO_MCP_TOOLS = [
   {
     name: "x402_service_catalog",
     description:
-      "Inspect the NovaCraft x402 v2 service catalog, Base Mainnet (eip155:8453) and Celo Mainnet (eip155:42220) USDC pricing, facilitator URLs, and payout recipient metadata.",
+      "Inspect the NovaCraft x402 v2 service catalog, Base Mainnet (eip155:8453) and Celo Mainnet (eip155:42220) USDC pricing across all 7 paid routes, facilitator URLs, and payout recipient metadata.",
     annotations: {
       title: "NovaCraft x402 Dual-Network Service Catalog",
       ...TOOL_ANNOTATIONS,
@@ -145,6 +152,193 @@ export const STDIO_MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "sbom_license_audit",
+    description:
+      "Deterministically audit package-lock.json, pnpm-lock.yaml, Cargo.lock, poetry.lock, or uv.lock for AGPL/SSPL/BUSL SaaS license contamination, postinstall hooks, typosquats, and CycloneDX 1.5 SBOM summary ($0.03 USDC on Base or Celo).",
+    annotations: {
+      title: "Multi-Lockfile SPDX Contamination, Postinstall & CycloneDX 1.5 Auditor",
+      ...TOOL_ANNOTATIONS,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["lockfileContent"],
+      properties: {
+        lockfileContent: {
+          type: "string",
+          minLength: 2,
+          description:
+            "Raw lockfile text content (package-lock.json, pnpm-lock.yaml, Cargo.lock, poetry.lock, or uv.lock).",
+        },
+        filenameHint: {
+          type: "string",
+          description:
+            "Optional filename hint such as package-lock.json, pnpm-lock.yaml, Cargo.lock, or uv.lock.",
+        },
+        deploymentMode: {
+          type: "string",
+          enum: ["saas", "binary", "internal"],
+          description:
+            "Target distribution policy mode: saas (network hosted), binary (proprietary SDK/app), or internal.",
+        },
+        includeDev: {
+          type: "boolean",
+          description:
+            "When true, applies production SPDX license blockers to devDependencies as well.",
+        },
+        failOnUnknownLicense: {
+          type: "boolean",
+          description: "When true, flags packages missing declared SPDX identifiers as HIGH findings.",
+        },
+        includeFullCycloneDx: {
+          type: "boolean",
+          description: "When true, embeds the full CycloneDX 1.5 JSON BOM object inside cycloneDxSummary.",
+        },
+        applicationName: {
+          type: "string",
+          description: "Optional root component name recorded in CycloneDX 1.5 metadata.",
+        },
+        applicationVersion: {
+          type: "string",
+          description: "Optional root component version recorded in CycloneDX 1.5 metadata.",
+        },
+      },
+    },
+  },
+  {
+    name: "openapi_breaking_diff",
+    description:
+      "Deterministically audit OpenAPI 3.0/3.1, Swagger 2.0, or Before/After JSON payload samples for contravariant request and covariant response breaking changes with RFC 8594 Sunset headers ($0.03 USDC on Base or Celo).",
+    annotations: {
+      title: "Contravariant/Covariant OpenAPI 3.x & JSON Breaking-Change Gate",
+      ...TOOL_ANNOTATIONS,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        baseSpec: {
+          type: "string",
+          description: "Baseline OpenAPI 3.x / Swagger 2.0 specification (JSON or YAML) or JSON payload.",
+        },
+        headSpec: {
+          type: "string",
+          description: "Candidate OpenAPI 3.x / Swagger 2.0 specification (JSON or YAML) or JSON payload.",
+        },
+        beforeJson: {
+          type: "string",
+          description: "Optional baseline raw JSON payload sample when comparing payloads instead of specs.",
+        },
+        afterJson: {
+          type: "string",
+          description: "Optional candidate raw JSON payload sample when comparing payloads instead of specs.",
+        },
+        mode: {
+          type: "string",
+          enum: ["auto", "openapi", "payload"],
+          description: "Contract parsing mode: auto, openapi, or payload (defaults to auto).",
+        },
+        endpointLabel: {
+          type: "string",
+          description: "Optional route label (e.g., GET /v1/orders) attached to JSON payload findings.",
+        },
+        sunsetDate: {
+          type: "string",
+          description: "Optional ISO date (YYYY-MM-DD) formatted into RFC 8594 Sunset HTTP headers.",
+        },
+        onlyBreaking: {
+          type: "boolean",
+          description: "When true, omits non-breaking additions from the returned analysis.",
+        },
+      },
+    },
+  },
+  {
+    name: "ddl_lock_audit",
+    description:
+      "Deterministically audit PostgreSQL 14-17 and MySQL 8.0 DDL migrations for ACCESS EXCLUSIVE lock queues, full table rewrites, QPS blast radius, and zero-downtime Expand/Contract rewrites ($0.02 USDC on Base or Celo).",
+    annotations: {
+      title: "PostgreSQL & MySQL DDL Lock-Queue & Table-Rewrite Safety Auditor",
+      ...TOOL_ANNOTATIONS,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["sql"],
+      properties: {
+        sql: {
+          type: "string",
+          minLength: 5,
+          description: "Raw PostgreSQL or MySQL DDL migration script to evaluate for lock and rewrite hazards.",
+        },
+        dialect: {
+          type: "string",
+          enum: ["auto", "pg", "mysql"],
+          description: "Optional SQL dialect override (auto, pg, or mysql).",
+        },
+        tableRows: {
+          type: "number",
+          description: "Estimated row count of the target production table (defaults to 10000000).",
+        },
+        qps: {
+          type: "number",
+          description: "Estimated peak queries per second hitting the target table (defaults to 800).",
+        },
+      },
+    },
+  },
+  {
+    name: "bigint_json_schema",
+    description:
+      "Deterministically scan JSON and multi-line JSONL streams for lossless int64 Snowflake IEEE-754 rounding hazards and infer TypeScript, Zod, Go, PostgreSQL, and JSON Schema definitions ($0.02 USDC on Base or Celo).",
+    annotations: {
+      title: "Lossless int64 Snowflake JSON/JSONL Scanner & 5-Target Schema Engine",
+      ...TOOL_ANNOTATIONS,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["payloadContent"],
+      properties: {
+        payloadContent: {
+          type: "string",
+          minLength: 2,
+          description:
+            "Raw JSON document or multi-line .jsonl stream parsed without JSON.parse() float64 truncation.",
+        },
+        format: {
+          type: "string",
+          enum: ["auto", "json", "jsonl"],
+          description: "Stream parsing mode: auto, single-document json, or multi-line jsonl.",
+        },
+        rootName: {
+          type: "string",
+          description: "PascalCase root type/struct identifier emitted in generated schemas.",
+        },
+        tableName: {
+          type: "string",
+          description: "snake_case PostgreSQL table name emitted in generated DDL.",
+        },
+        expandUnescaped: {
+          type: "boolean",
+          description: "When true (default), recursively expands nested stringified JSON log fields.",
+        },
+        targets: {
+          type: "array",
+          items: {
+            type: "string",
+            enum: ["typescript", "zod", "go", "postgres", "jsonSchema"],
+          },
+          description: "Optional subset of the 5 schema targets to emit (defaults to all 5).",
+        },
+        includeSafeQuoted: {
+          type: "boolean",
+          description: "When true (default), returns safe-quoted JSON wrapping unsafe int64 literals as strings.",
+        },
+      },
+    },
+  },
 ];
 
 export const STDIO_PROMPTS = [
@@ -195,6 +389,18 @@ export const STDIO_PROMPTS = [
       {
         name: "tagline",
         description: "Core one-line value proposition.",
+        required: true,
+      },
+    ],
+  },
+  {
+    name: "devsecops-release-gate-review",
+    description:
+      "Run deterministic lockfile SPDX/SBOM, OpenAPI breaking-change, or SQL DDL lock-queue gate checks prior to a production release.",
+    arguments: [
+      {
+        name: "artifactType",
+        description: "Artifact category: lockfile, openapi, ddl, or json.",
         required: true,
       },
     ],
@@ -284,11 +490,60 @@ export function buildWellKnownX402Spec(configOverrides = {}) {
       networks: configuredNetworks,
       description: "4-scene Veo 3 / Flow launch video storyboard & music prompt",
     },
+    {
+      toolName: "sbom_license_audit",
+      method: "POST",
+      path: "/api/v1/sbom-license-audit",
+      mcpPath: "/mcp/sbom_license_audit",
+      priceUsd: "$0.03",
+      amountAtomic: "30000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic lockfile (npm/pnpm/Cargo/uv) AGPL/SSPL/BUSL SaaS contamination, postinstall hook & CycloneDX 1.5 SBOM audit",
+    },
+    {
+      toolName: "openapi_breaking_diff",
+      method: "POST",
+      path: "/api/v1/openapi-breaking-diff",
+      mcpPath: "/mcp/openapi_breaking_diff",
+      priceUsd: "$0.03",
+      amountAtomic: "30000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic contravariant/covariant OpenAPI 3.x & JSON payload breaking-change audit + RFC 8594 Sunset headers",
+    },
+    {
+      toolName: "ddl_lock_audit",
+      method: "POST",
+      path: "/api/v1/ddl-lock-audit",
+      mcpPath: "/mcp/ddl_lock_audit",
+      priceUsd: "$0.02",
+      amountAtomic: "20000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic PostgreSQL 14-17 & MySQL 8.0 DDL ACCESS EXCLUSIVE lock-queue & table-rewrite safety audit",
+    },
+    {
+      toolName: "bigint_json_schema",
+      method: "POST",
+      path: "/api/v1/bigint-json-schema",
+      mcpPath: "/mcp/bigint_json_schema",
+      priceUsd: "$0.02",
+      amountAtomic: "20000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic lossless int64 Snowflake JSON/JSONL hazard scan + 5-target (TS/Zod/Go/Postgres/JSON Schema) inference",
+    },
   ];
 
   return {
     x402Version: 2,
     service: "NovaCraft x402 API",
+    version: STDIO_SERVER_VERSION,
     payTo: config.payTo,
     network: config.network,
     networks: configuredNetworks,
@@ -321,21 +576,21 @@ export const STDIO_RESOURCES = [
     uri: "x402://discovery/well-known-manifest",
     name: "NovaCraft .well-known/x402 Dual-Network Discovery Spec",
     description:
-      "Canonical x402 v2 JSON service manifest advertising Base Mainnet (eip155:8453) and Celo Mainnet (eip155:42220) USDC exact eip3009 payment requirements, facilitators, and endpoints.",
+      "Canonical x402 v2 JSON service manifest advertising Base Mainnet (eip155:8453) and Celo Mainnet (eip155:42220) USDC exact eip3009 payment requirements, facilitators, and all 7 paid endpoints.",
     mimeType: "application/json",
   },
   {
     uri: "x402://pricing/dual-network-usdc",
     name: "Base & Celo Mainnet USDC x402 Pricing & Settlement Reference",
     description:
-      "Markdown reference table of per-tool atomic USDC pricing, EIP-3009 transfer assets, facilitator endpoints, and HTTP 402 PAYMENT-SIGNATURE headers.",
+      "Markdown reference table of per-tool atomic USDC pricing across all 7 paid endpoints, EIP-3009 transfer assets, facilitator endpoints, and HTTP 402 PAYMENT-SIGNATURE headers.",
     mimeType: "text/markdown",
   },
 ];
 
 function buildPricingMarkdown(spec) {
   return [
-    "# NovaCraft x402 Dual-Network USDC Pricing & Settlement Reference",
+    "# NovaCraft x402 Dual-Network USDC Pricing & Settlement Reference (v1.2.0)",
     "",
     `- **Protocol**: x402 v2 (\`exact\` scheme via EIP-3009 \`transferWithAuthorization\`)`,
     `- **Payout Recipient (\`payTo\`)**: \`${spec.payTo}\``,
@@ -357,6 +612,10 @@ function buildPricingMarkdown(spec) {
     "| `solidity_triage` | `POST /api/v1/solidity-triage` | `$0.05` | `50000` |",
     "| `token_risk_brief` | `POST /api/v1/token-risk-brief` | `$0.02` | `20000` |",
     "| `video_storyboard` | `POST /api/v1/video-storyboard` | `$0.03` | `30000` |",
+    "| `sbom_license_audit` | `POST /api/v1/sbom-license-audit` | `$0.03` | `30000` |",
+    "| `openapi_breaking_diff` | `POST /api/v1/openapi-breaking-diff` | `$0.03` | `30000` |",
+    "| `ddl_lock_audit` | `POST /api/v1/ddl-lock-audit` | `$0.02` | `20000` |",
+    "| `bigint_json_schema` | `POST /api/v1/bigint-json-schema` | `$0.02` | `20000` |",
   ].join("\n");
 }
 
@@ -470,6 +729,22 @@ export async function executeStdioTool(toolName, rawArgs = {}, options = {}) {
     };
   }
 
+  if (toolName === "sbom_license_audit") {
+    return analyzeSbomLicenseAudit(args);
+  }
+
+  if (toolName === "openapi_breaking_diff") {
+    return analyzeOpenapiBreakingDiff(args);
+  }
+
+  if (toolName === "ddl_lock_audit") {
+    return analyzeDdlLockAudit(args);
+  }
+
+  if (toolName === "bigint_json_schema") {
+    return analyzeBigintJsonSchema(args);
+  }
+
   const err = new Error(`Unknown tool: ${String(toolName)}`);
   err.rpcCode = -32602;
   throw err;
@@ -487,6 +762,10 @@ function buildPromptText(promptName, args = {}) {
     const chain = args.chain || "base";
     const address = args.address || BASE_USDC_ADDRESS;
     return `First read x402://pricing/dual-network-usdc, then call token_risk_brief for chain="${chain}" and address="${address}" to evaluate pool liquidity, honeypot flags, trading taxes, and holder concentration.`;
+  }
+  if (promptName === "devsecops-release-gate-review") {
+    const artifactType = args.artifactType || "lockfile";
+    return `Run the matching deterministic NovaCraft DevSecOps tool (sbom_license_audit, openapi_breaking_diff, ddl_lock_audit, or bigint_json_schema) for artifactType="${artifactType}" and summarize blocking findings and remediations.`;
   }
   const productName = args.productName || "CrossTape Desk";
   const tagline = args.tagline || "One-person on-chain finance desk";

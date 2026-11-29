@@ -1,9 +1,12 @@
 {
   "name": "novacraft-x402-api",
-  "version": "1.1.0",
-  "description": "Dual-network Base & Celo Mainnet USDC x402 AI security & video storyboard API powered by Gemini, PayAI, and Celo x402 facilitator",
+  "version": "1.2.0",
+  "description": "Dual-network Base & Celo Mainnet USDC x402 B2B DevSecOps, AI security & launch API (7 paid endpoints + Streamable HTTP & stdio MCP)",
   "type": "module",
   "private": true,
+  "bin": {
+    "novacraft-x402-mcp": "src/mcp-stdio.js"
+  },
   "scripts": {
     "start": "node src/server.js",
     "mcp:stdio": "node src/mcp-stdio.js",

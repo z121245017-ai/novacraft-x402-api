@@ -30,9 +30,16 @@ import { synthesizeJson } from "./gemini.js";
 import { analyzeSolidity } from "./analyzers/solidity.js";
 import { analyzeTokenRisk } from "./analyzers/token.js";
 import { buildStoryboardPlan } from "./analyzers/storyboard.js";
+import {
+  analyzeSbomLicenseAudit,
+  analyzeOpenapiBreakingDiff,
+  analyzeDdlLockAudit,
+  analyzeBigintJsonSchema,
+} from "./analyzers/devsecops.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
+export const SERVER_VERSION = "1.2.0";
 
 const NETWORK_DISCOVERY_METADATA = {
   [BASE_MAINNET_CAIP2]: {
@@ -203,6 +210,98 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "sbom_license_audit",
+    description:
+      "Deterministic multi-lockfile (package-lock.json, pnpm-lock.yaml, Cargo.lock, poetry.lock, uv.lock) AGPL/SSPL/BUSL SaaS license contamination, postinstall hook, typosquat & CycloneDX 1.5 SBOM audit ($0.03 USDC on Base or Celo).",
+    inputSchema: {
+      type: "object",
+      required: ["lockfileContent"],
+      properties: {
+        lockfileContent: { type: "string", minLength: 2 },
+        filenameHint: {
+          type: "string",
+          default: "package-lock.json",
+          examples: ["package-lock.json", "pnpm-lock.yaml", "Cargo.lock", "uv.lock"],
+        },
+        deploymentMode: {
+          type: "string",
+          enum: ["saas", "binary", "internal"],
+          default: "saas",
+        },
+        includeDev: { type: "boolean", default: false },
+        failOnUnknownLicense: { type: "boolean", default: false },
+        includeFullCycloneDx: { type: "boolean", default: false },
+        applicationName: { type: "string" },
+        applicationVersion: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "openapi_breaking_diff",
+    description:
+      "Deterministic contravariant/covariant OpenAPI 3.x, Swagger 2.0 & JSON payload breaking-change audit with SemVer recommendation, BFF migration shims, and RFC 8594 Sunset headers ($0.03 USDC on Base or Celo).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        baseSpec: { type: "string" },
+        headSpec: { type: "string" },
+        beforeJson: { type: "string" },
+        afterJson: { type: "string" },
+        mode: { type: "string", enum: ["auto", "openapi", "payload"], default: "auto" },
+        endpointLabel: { type: "string", examples: ["GET /v1/orders"] },
+        sunsetDate: { type: "string", default: "2027-06-01", examples: ["2027-06-01"] },
+        onlyBreaking: { type: "boolean", default: false },
+      },
+    },
+  },
+  {
+    name: "ddl_lock_audit",
+    description:
+      "Deterministic PostgreSQL 14-17 & MySQL 8.0 DDL ACCESS EXCLUSIVE lock-queue, full table-rewrite, QPS blast-radius & zero-downtime Expand/Contract SQL safety audit ($0.02 USDC on Base or Celo).",
+    inputSchema: {
+      type: "object",
+      required: ["sql"],
+      properties: {
+        sql: {
+          type: "string",
+          minLength: 5,
+          examples: ["ALTER TABLE orders ADD COLUMN tenant_id BIGINT NOT NULL DEFAULT 0;"],
+        },
+        dialect: { type: "string", enum: ["auto", "pg", "mysql"], default: "auto" },
+        tableRows: { type: "number", default: 10000000 },
+        qps: { type: "number", default: 800 },
+      },
+    },
+  },
+  {
+    name: "bigint_json_schema",
+    description:
+      "Deterministic lossless int64 Snowflake JSON/JSONL IEEE-754 rounding hazard scan, nested log un-escaping, and 5-target (TypeScript, Zod, Go, PostgreSQL, JSON Schema) inference ($0.02 USDC on Base or Celo).",
+    inputSchema: {
+      type: "object",
+      required: ["payloadContent"],
+      properties: {
+        payloadContent: {
+          type: "string",
+          minLength: 2,
+          examples: ['{"orderId":1861928374659182593,"amount":"42.50"}'],
+        },
+        format: { type: "string", enum: ["auto", "json", "jsonl"], default: "auto" },
+        rootName: { type: "string", default: "RootRecord" },
+        tableName: { type: "string", default: "json_records" },
+        expandUnescaped: { type: "boolean", default: true },
+        targets: {
+          type: "array",
+          items: {
+            type: "string",
+            enum: ["typescript", "zod", "go", "postgres", "jsonSchema"],
+          },
+        },
+        includeSafeQuoted: { type: "boolean", default: true },
+      },
+    },
+  },
 ];
 
 export function buildRoutesConfig(config) {
@@ -305,13 +404,175 @@ export function buildRoutesConfig(config) {
     },
   };
 
+  const sbomLicenseRoute = {
+    accepts: buildRouteAccepts("$0.03", config),
+    description:
+      "Deterministic lockfile (package-lock.json, pnpm-lock.yaml, Cargo.lock, uv.lock) AGPL/SSPL/BUSL SaaS license contamination, postinstall hook & CycloneDX 1.5 SBOM audit.",
+    mimeType: "application/json",
+    serviceName: "NovaCraft SBOM & License Contamination Audit",
+    tags: ["security", "sbom", "cyclonedx", "spdx", "supply-chain", "devsecops"],
+    extensions: {
+      ...declareDiscoveryExtension({
+        bodyType: "json",
+        input: {
+          filenameHint: "package-lock.json",
+          deploymentMode: "saas",
+          lockfileContent:
+            '{"name":"demo","lockfileVersion":3,"packages":{"node_modules/agpl-pkg":{"version":"1.0.0","license":"AGPL-3.0-only"}}}',
+        },
+        inputSchema: {
+          type: "object",
+          properties: {
+            lockfileContent: { type: "string" },
+            filenameHint: { type: "string" },
+            deploymentMode: { type: "string" },
+            includeDev: { type: "boolean" },
+            failOnUnknownLicense: { type: "boolean" },
+            includeFullCycloneDx: { type: "boolean" },
+            applicationName: { type: "string" },
+            applicationVersion: { type: "string" },
+          },
+        },
+        output: {
+          example: {
+            ok: true,
+            deterministic: true,
+            analysis: { status: "BLOCKED", complianceScore: 65, licenseContaminationCount: 1 },
+            cycloneDxSummary: { bomFormat: "CycloneDX", specVersion: "1.5", componentCount: 1 },
+          },
+        },
+      }),
+    },
+  };
+
+  const openapiDiffRoute = {
+    accepts: buildRouteAccepts("$0.03", config),
+    description:
+      "Deterministic contravariant/covariant OpenAPI 3.x & JSON payload breaking-change audit with SemVer bump and RFC 8594 Sunset headers.",
+    mimeType: "application/json",
+    serviceName: "NovaCraft OpenAPI Breaking-Change Gate",
+    tags: ["openapi", "api", "semver", "rfc8594", "contract-testing", "devsecops"],
+    extensions: {
+      ...declareDiscoveryExtension({
+        bodyType: "json",
+        input: {
+          baseSpec: '{"openapi":"3.0.3","paths":{"/v1/orders":{"get":{"responses":{"200":{}}}}}}',
+          headSpec: '{"openapi":"3.0.3","paths":{}}',
+          sunsetDate: "2027-06-01",
+        },
+        inputSchema: {
+          type: "object",
+          properties: {
+            baseSpec: { type: "string" },
+            headSpec: { type: "string" },
+            beforeJson: { type: "string" },
+            afterJson: { type: "string" },
+            mode: { type: "string" },
+            endpointLabel: { type: "string" },
+            sunsetDate: { type: "string" },
+            onlyBreaking: { type: "boolean" },
+          },
+        },
+        output: {
+          example: {
+            ok: true,
+            deterministic: true,
+            analysis: { semverRecommendation: "MAJOR", verdict: "BREAKING" },
+            rfc8594Headers: { Deprecation: "true", Sunset: "Tue, 01 Jun 2027 00:00:00 GMT" },
+          },
+        },
+      }),
+    },
+  };
+
+  const ddlLockRoute = {
+    accepts: buildRouteAccepts("$0.02", config),
+    description:
+      "Deterministic PostgreSQL 14-17 & MySQL 8.0 DDL ACCESS EXCLUSIVE lock-queue, table-rewrite & zero-downtime Expand/Contract SQL safety audit.",
+    mimeType: "application/json",
+    serviceName: "NovaCraft SQL DDL Lock & Rewrite Auditor",
+    tags: ["database", "postgresql", "mysql", "ddl", "migration", "sre"],
+    extensions: {
+      ...declareDiscoveryExtension({
+        bodyType: "json",
+        input: {
+          dialect: "pg",
+          tableRows: 10000000,
+          qps: 800,
+          sql: "CREATE INDEX idx_orders_user_id ON orders (user_id);",
+        },
+        inputSchema: {
+          type: "object",
+          properties: {
+            sql: { type: "string" },
+            dialect: { type: "string" },
+            tableRows: { type: "number" },
+            qps: { type: "number" },
+          },
+        },
+        output: {
+          example: {
+            ok: true,
+            deterministic: true,
+            analysis: { dialect: "pg", verdict: "BLOCKED", safetyScore: 35 },
+          },
+        },
+      }),
+    },
+  };
+
+  const bigintSchemaRoute = {
+    accepts: buildRouteAccepts("$0.02", config),
+    description:
+      "Deterministic lossless int64 Snowflake JSON/JSONL IEEE-754 hazard scan and 5-target (TypeScript, Zod, Go, PostgreSQL, JSON Schema) inference.",
+    mimeType: "application/json",
+    serviceName: "NovaCraft Lossless BigInt JSON & 5-Target Schema Engine",
+    tags: ["json", "jsonl", "bigint", "snowflake", "zod", "typescript", "schema"],
+    extensions: {
+      ...declareDiscoveryExtension({
+        bodyType: "json",
+        input: {
+          payloadContent: '{"orderId":1861928374659182593,"status":"SETTLED"}',
+          rootName: "OrderEvent",
+        },
+        inputSchema: {
+          type: "object",
+          properties: {
+            payloadContent: { type: "string" },
+            format: { type: "string" },
+            rootName: { type: "string" },
+            tableName: { type: "string" },
+            expandUnescaped: { type: "boolean" },
+            targets: { type: "array", items: { type: "string" } },
+            includeSafeQuoted: { type: "boolean" },
+          },
+        },
+        output: {
+          example: {
+            ok: true,
+            deterministic: true,
+            analysis: { hazardCount: 1, snowflakeCount: 1 },
+          },
+        },
+      }),
+    },
+  };
+
   return {
     "POST /api/v1/solidity-triage": solidityRoute,
     "POST /api/v1/token-risk-brief": tokenRoute,
     "POST /api/v1/video-storyboard": storyboardRoute,
+    "POST /api/v1/sbom-license-audit": sbomLicenseRoute,
+    "POST /api/v1/openapi-breaking-diff": openapiDiffRoute,
+    "POST /api/v1/ddl-lock-audit": ddlLockRoute,
+    "POST /api/v1/bigint-json-schema": bigintSchemaRoute,
     "POST /mcp/solidity_triage": solidityRoute,
     "POST /mcp/token_risk_brief": tokenRoute,
     "POST /mcp/video_storyboard": storyboardRoute,
+    "POST /mcp/sbom_license_audit": sbomLicenseRoute,
+    "POST /mcp/openapi_breaking_diff": openapiDiffRoute,
+    "POST /mcp/ddl_lock_audit": ddlLockRoute,
+    "POST /mcp/bigint_json_schema": bigintSchemaRoute,
   };
 }
 
@@ -430,7 +691,7 @@ export function createApp(options = {}) {
   const facilitators = getFacilitatorMap(config);
   const app = express();
   app.set("trust proxy", true);
-  app.use(express.json({ limit: "256kb" }));
+  app.use(express.json({ limit: "1mb" }));
 
   // Normalize legacy/cross-client X-PAYMENT header to PAYMENT-SIGNATURE so @x402/core
   // extracts incoming Base or Celo payment payloads consistently across REST and /mcp.
@@ -469,6 +730,46 @@ export function createApp(options = {}) {
       networks: configuredNetworks,
       description: "4-scene Veo 3 / Flow launch video storyboard & music prompt",
     },
+    {
+      method: "POST",
+      path: "/api/v1/sbom-license-audit",
+      priceUsd: "$0.03",
+      amountAtomic: "30000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic lockfile (npm/pnpm/Cargo/uv) AGPL/SSPL/BUSL SaaS contamination, postinstall hook & CycloneDX 1.5 SBOM audit",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/openapi-breaking-diff",
+      priceUsd: "$0.03",
+      amountAtomic: "30000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic contravariant/covariant OpenAPI 3.x & JSON payload breaking-change audit + RFC 8594 Sunset headers",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/ddl-lock-audit",
+      priceUsd: "$0.02",
+      amountAtomic: "20000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic PostgreSQL 14-17 & MySQL 8.0 DDL ACCESS EXCLUSIVE lock-queue & table-rewrite safety audit",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/bigint-json-schema",
+      priceUsd: "$0.02",
+      amountAtomic: "20000",
+      network: config.network,
+      networks: configuredNetworks,
+      description:
+        "Deterministic lossless int64 Snowflake JSON/JSONL hazard scan + 5-target (TS/Zod/Go/Postgres/JSON Schema) inference",
+    },
   ];
 
   // Free public routes BEFORE payment middleware
@@ -477,7 +778,12 @@ export function createApp(options = {}) {
     if (fs.existsSync(htmlPath)) {
       return res.type("html").send(fs.readFileSync(htmlPath, "utf8"));
     }
-    return res.json({ ok: true, service: "novacraft-x402-api", endpoints: endpointsCatalog });
+    return res.json({
+      ok: true,
+      service: "novacraft-x402-api",
+      version: SERVER_VERSION,
+      endpoints: endpointsCatalog,
+    });
   });
 
   app.get("/health", (_req, res) => {
@@ -490,6 +796,7 @@ export function createApp(options = {}) {
     res.json({
       ok: true,
       service: "novacraft-x402-api",
+      version: SERVER_VERSION,
       network: config.network,
       networks: configuredNetworks,
       facilitator: config.facilitatorUrl,
@@ -522,6 +829,7 @@ export function createApp(options = {}) {
     res.json({
       x402Version: 2,
       service: "NovaCraft x402 API",
+      version: SERVER_VERSION,
       payTo: config.payTo,
       network: config.network,
       networks: configuredNetworks,
@@ -578,10 +886,14 @@ export function createApp(options = {}) {
     solidity_triage: (args) => executeSolidityTriage(args, config),
     token_risk_brief: (args) => executeTokenRiskBrief(args, config, options.fetchImpl),
     video_storyboard: (args) => executeVideoStoryboard(args, config),
+    sbom_license_audit: async (args) => analyzeSbomLicenseAudit(args),
+    openapi_breaking_diff: async (args) => analyzeOpenapiBreakingDiff(args),
+    ddl_lock_audit: async (args) => analyzeDdlLockAudit(args),
+    bigint_json_schema: async (args) => analyzeBigintJsonSchema(args),
   };
 
   // Streamable HTTP MCP endpoint BEFORE REST paymentMiddleware so initialize/tools/list stay free
-  // while tools/call enforces per-tool Base USDC x402 pricing via x402HTTPResourceServer.
+  // while tools/call enforces per-tool Base/Celo USDC x402 pricing via x402HTTPResourceServer.
   app.post("/mcp", async (req, res) => {
     const rpc = req.body;
     if (!rpc || rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") {
@@ -603,7 +915,7 @@ export function createApp(options = {}) {
         result: {
           protocolVersion: "2025-06-18",
           capabilities: { tools: {} },
-          serverInfo: { name: "novacraft-x402-api", version: "1.1.0" },
+          serverInfo: { name: "novacraft-x402-api", version: SERVER_VERSION },
         },
       });
     }
@@ -767,7 +1079,7 @@ export function createApp(options = {}) {
 
   app.use(paymentMiddleware(routes, resourceServer, undefined, undefined, syncOnStart));
 
-  // Paid Route 1: Solidity Triage ($0.05 USDC on Base)
+  // Paid Route 1: Solidity Triage ($0.05 USDC on Base or Celo)
   app.post("/api/v1/solidity-triage", async (req, res) => {
     try {
       res.json(await executeSolidityTriage(req.body, config));
@@ -776,7 +1088,7 @@ export function createApp(options = {}) {
     }
   });
 
-  // Paid Route 2: Token Risk Brief ($0.02 USDC on Base)
+  // Paid Route 2: Token Risk Brief ($0.02 USDC on Base or Celo)
   app.post("/api/v1/token-risk-brief", async (req, res) => {
     try {
       res.json(await executeTokenRiskBrief(req.body, config, options.fetchImpl));
@@ -785,10 +1097,46 @@ export function createApp(options = {}) {
     }
   });
 
-  // Paid Route 3: Video Storyboard ($0.03 USDC on Base)
+  // Paid Route 3: Video Storyboard ($0.03 USDC on Base or Celo)
   app.post("/api/v1/video-storyboard", async (req, res) => {
     try {
       res.json(await executeVideoStoryboard(req.body, config));
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err?.message || "Invalid request payload" });
+    }
+  });
+
+  // Paid Route 4: SBOM & SPDX License Contamination Audit ($0.03 USDC on Base or Celo)
+  app.post("/api/v1/sbom-license-audit", (req, res) => {
+    try {
+      res.json(analyzeSbomLicenseAudit(req.body));
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err?.message || "Invalid request payload" });
+    }
+  });
+
+  // Paid Route 5: OpenAPI 3.x & JSON Payload Breaking-Change Diff ($0.03 USDC on Base or Celo)
+  app.post("/api/v1/openapi-breaking-diff", (req, res) => {
+    try {
+      res.json(analyzeOpenapiBreakingDiff(req.body));
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err?.message || "Invalid request payload" });
+    }
+  });
+
+  // Paid Route 6: PostgreSQL / MySQL DDL Lock-Queue & Table-Rewrite Audit ($0.02 USDC on Base or Celo)
+  app.post("/api/v1/ddl-lock-audit", (req, res) => {
+    try {
+      res.json(analyzeDdlLockAudit(req.body));
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err?.message || "Invalid request payload" });
+    }
+  });
+
+  // Paid Route 7: Lossless int64 Snowflake JSON/JSONL Hazard Scan & 5-Target Schema ($0.02 USDC on Base or Celo)
+  app.post("/api/v1/bigint-json-schema", (req, res) => {
+    try {
+      res.json(analyzeBigintJsonSchema(req.body));
     } catch (err) {
       res.status(400).json({ ok: false, error: err?.message || "Invalid request payload" });
     }
@@ -802,7 +1150,7 @@ if (isMain) {
   const { app, config } = createApp();
   app.listen(config.port, () => {
     console.log(
-      `novacraft-x402-api listening on :${config.port} | networks=${config.networks.join(",")} | payTo=${config.payTo} | facilitators=${config.facilitatorUrl},${config.celoFacilitatorUrl} | gemini=${Boolean(
+      `novacraft-x402-api v${SERVER_VERSION} listening on :${config.port} | networks=${config.networks.join(",")} | payTo=${config.payTo} | facilitators=${config.facilitatorUrl},${config.celoFacilitatorUrl} | gemini=${Boolean(
         config.geminiApiKey || (config.useVertexAi && config.vertexProjectId)
       )}`
     );
