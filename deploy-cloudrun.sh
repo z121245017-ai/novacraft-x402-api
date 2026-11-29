@@ -13,12 +13,22 @@ X402_FACILITATOR_URL="${X402_FACILITATOR_URL:-https://facilitator.payai.network}
 X402_CELO_FACILITATOR_URL="${X402_CELO_FACILITATOR_URL:-https://api.x402.celo.org}"
 GEMINI_MODEL="${GEMINI_MODEL:-gemini-2.5-flash}"
 
+EXPECTED_PROJECT_NUMBER="${EXPECTED_PROJECT_NUMBER:-981337528602}"
+
 if [[ -z "$PROJECT_ID" ]]; then
   echo "Error: set PROJECT_ID (your Google Cloud project linked to billing 010DBE-51F426-FA29BD)." >&2
   exit 1
 fi
 
-echo "Configuring project $PROJECT_ID in $REGION (native Vertex AI mode)..."
+ACTIVE_ACCOUNT="$(gcloud config get-value account 2>/dev/null || true)"
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)' 2>/dev/null || true)"
+if [[ "$PROJECT_NUMBER" != "$EXPECTED_PROJECT_NUMBER" ]]; then
+  echo "ABORT [ Hard Guard ]: Project '$PROJECT_ID' (number='${PROJECT_NUMBER:-none}', account='${ACTIVE_ACCOUNT:-none}') != expected credit project number $EXPECTED_PROJECT_NUMBER!" >&2
+  echo "Switch Cloud Shell / gcloud to the original Google account owning project number $EXPECTED_PROJECT_NUMBER before deploying." >&2
+  exit 1
+fi
+
+echo "Verified project $PROJECT_ID (number $PROJECT_NUMBER, account $ACTIVE_ACCOUNT). Configuring in $REGION..."
 gcloud config set project "$PROJECT_ID" >/dev/null
 gcloud services enable \
   run.googleapis.com \
@@ -29,7 +39,6 @@ gcloud services enable \
   iam.googleapis.com \
   --quiet
 
-PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
 BUILD_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 echo "Ensuring IAM roles on default compute/build service account: $BUILD_SA"
 
