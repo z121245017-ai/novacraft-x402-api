@@ -38,14 +38,15 @@ async function startTestServer() {
   return { server, baseUrl };
 }
 
-test("1. Free discovery routes (/health, /.well-known/x402.json, /) return 200 with wallet and all 7 routes", async () => {
+test("1. Free discovery routes return 200 with wallet, all 7 routes, and a favicon", async () => {
   const { server, baseUrl } = await startTestServer();
   try {
-    const [healthRes, wellKnownRes, wellKnownBareRes, htmlRes] = await Promise.all([
+    const [healthRes, wellKnownRes, wellKnownBareRes, htmlRes, faviconRes] = await Promise.all([
       fetch(`${baseUrl}/health`),
       fetch(`${baseUrl}/.well-known/x402.json`),
       fetch(`${baseUrl}/.well-known/x402`),
       fetch(`${baseUrl}/`),
+      fetch(`${baseUrl}/favicon.ico`),
     ]);
 
     assert.equal(healthRes.status, 200);
@@ -106,11 +107,18 @@ test("1. Free discovery routes (/health, /.well-known/x402.json, /) return 200 w
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.match(html, /NovaCraft x402 API/);
+    assert.match(html, /<link rel="icon" href="\/favicon\.ico"/);
     assert.match(html, new RegExp(PAY_TO));
     assert.match(html, /\/api\/v1\/sbom-license-audit/);
     assert.match(html, /\/api\/v1\/openapi-breaking-diff/);
     assert.match(html, /\/api\/v1\/ddl-lock-audit/);
     assert.match(html, /\/api\/v1\/bigint-json-schema/);
+
+    assert.equal(faviconRes.status, 200);
+    assert.equal(faviconRes.headers.get("content-type"), "image/vnd.microsoft.icon");
+    const icon = Buffer.from(await faviconRes.arrayBuffer());
+    assert.ok(icon.length > 22);
+    assert.deepEqual(icon.subarray(0, 4), Buffer.from([0, 0, 1, 0]));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

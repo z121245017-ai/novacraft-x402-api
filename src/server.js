@@ -787,6 +787,10 @@ export function createApp(options = {}) {
     });
   });
 
+  app.get("/favicon.ico", (_req, res) => {
+    return res.type("image/vnd.microsoft.icon").sendFile(path.join(PUBLIC_DIR, "favicon.ico"));
+  });
+
   app.get("/health", (_req, res) => {
     const geminiMode =
       config.useVertexAi && config.vertexProjectId
