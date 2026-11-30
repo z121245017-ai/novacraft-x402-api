@@ -142,6 +142,10 @@ test("OpenAPI and the agent guide document the existing paid routes and actual s
     assert.doesNotMatch(JSON.stringify(api) + llms + homepage, /YOUR_HOST/);
     assert.match(homepage, /href="\/openapi\.json"/);
     assert.match(homepage, /href="\/llms\.txt"/);
+    const sandbox = 'href="https://z121245017-ai.github.io/try/"';
+    assert.match(homepage, /Try the free browser sandbox/);
+    assert.ok(homepage.includes(sandbox));
+    assert.ok(homepage.indexOf(sandbox) < homepage.indexOf('<div class="grid">'));
     assert.deepEqual(Object.keys(api.paths), manifest.resources.map(({ path }) => path));
 
     const summaries = new Set();
