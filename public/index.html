@@ -64,14 +64,46 @@
       </div>
     </div>
 
-    <h3 style="margin-top: 28px;">Verify x402 402 Challenge</h3>
-    <pre>curl -i -X POST https://YOUR_HOST/api/v1/token-risk-brief \
+    <h2>Test a payment challenge</h2>
+    <pre>curl -i -X POST https://novacraft-x402-api-981337528602.us-central1.run.app/api/v1/ddl-lock-audit \
   -H "Content-Type: application/json" \
-  -d '{"chain":"base","address":"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"}'</pre>
+  -d '{"dialect":"pg","tableRows":10000000,"qps":800,"sql":"CREATE INDEX idx_orders_user_id ON orders (user_id);"}'</pre>
+
+    <h2>Request and response examples</h2>
+    <p>The response excerpts below come from local analyzer runs with synthetic inputs.</p>
+    <details>
+      <summary>Check a PostgreSQL index migration</summary>
+      <p>Request</p>
+      <pre>{"dialect":"pg","tableRows":10000000,"qps":800,"sql":"CREATE INDEX idx_orders_user_id ON orders (user_id);"}</pre>
+      <p>Response excerpt</p>
+      <pre>{
+  "ok": true,
+  "deterministic": true,
+  "analysis": { "dialect": "pg", "verdict": "BLOCK_DEPLOY", "safetyScore": 56, "counts": { "total": 2 } }
+}</pre>
+    </details>
+    <details>
+      <summary>Check a SaaS dependency lockfile</summary>
+      <p>Request</p>
+      <pre>{
+  "filenameHint": "package-lock.json",
+  "deploymentMode": "saas",
+  "lockfileContent": "{\"name\":\"sample-app\",\"lockfileVersion\":3,\"packages\":{\"node_modules/report-engine\":{\"version\":\"1.0.0\",\"license\":\"AGPL-3.0-only\"}}}"
+}</pre>
+      <p>Response excerpt</p>
+      <pre>{
+  "ok": true,
+  "deterministic": true,
+  "analysis": { "status": "BLOCKED", "complianceScore": 65, "licenseContaminationCount": 1 },
+  "cycloneDxSummary": { "bomFormat": "CycloneDX", "specVersion": "1.5", "componentCount": 1 }
+}</pre>
+    </details>
 
     <div class="meta">
       Recipient Wallet (Base &amp; Celo USDC): <code>0x445F7447532d3e9300194E289C7C023A5f3CFc9E</code> ·
       <a href="/health">/health</a> ·
+      <a href="/openapi.json">OpenAPI</a> ·
+      <a href="/llms.txt">Agent guide</a> ·
       <a href="/.well-known/x402">/.well-known/x402</a> ·
       <a href="/.well-known/x402.json">/.well-known/x402.json</a>
     </div>

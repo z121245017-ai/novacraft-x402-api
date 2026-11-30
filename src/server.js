@@ -26,6 +26,7 @@ import {
   CELO_USDC_ADDRESS,
   loadConfig,
 } from "./config.js";
+import { buildPublicDiscovery } from "./discovery.js";
 import { synthesizeJson } from "./gemini.js";
 import { analyzeSolidity } from "./analyzers/solidity.js";
 import { analyzeTokenRisk } from "./analyzers/token.js";
@@ -847,6 +848,18 @@ export function createApp(options = {}) {
   app.get("/.well-known/x402", handleWellKnownX402);
   app.get("/.well-known/x402.json", handleWellKnownX402);
 
+  const routes = buildRoutesConfig(config);
+  const discovery = buildPublicDiscovery({
+    serviceBaseUrl: config.serviceBaseUrl,
+    version: SERVER_VERSION,
+    endpoints: endpointsCatalog,
+    routes,
+    tools: MCP_TOOLS,
+    acceptsFor: (amount) => buildDiscoveryAccepts(amount, config),
+  });
+  app.get("/openapi.json", (_req, res) => res.json(discovery.openapi));
+  app.get("/llms.txt", (_req, res) => res.type("text/plain").send(discovery.llmsText));
+
   // x402 payment middleware protecting paid REST & MCP endpoints across Base + Celo facilitators
   const facilitatorClients = options.facilitatorClients
     ? options.facilitatorClients
@@ -872,7 +885,6 @@ export function createApp(options = {}) {
     return initInFlight;
   };
 
-  const routes = buildRoutesConfig(config);
   const syncOnStart = options.syncFacilitatorOnStart ?? true;
 
   const mcpHttpServer = new x402HTTPResourceServer(resourceServer, routes);

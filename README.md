@@ -23,6 +23,7 @@ Pay-per-call **B2B DevSecOps**, **EVM smart-contract security**, **DEX/GoPlus to
 - **Live Discovery & Health (Free / 免费)**:
   - Health & runtime config: `https://novacraft-x402-api-981337528602.us-central1.run.app/health`
   - x402 v2 service catalog: `https://novacraft-x402-api-981337528602.us-central1.run.app/.well-known/x402` & `/.well-known/x402.json`
+  - Deploy a build with REST discovery to serve the [OpenAPI document](https://novacraft-x402-api-981337528602.us-central1.run.app/openapi.json) and [agent guide](https://novacraft-x402-api-981337528602.us-central1.run.app/llms.txt).
 - **Live Paid REST Routes (7 Endpoints)**:
   1. `POST https://novacraft-x402-api-981337528602.us-central1.run.app/api/v1/solidity-triage` (`$0.05` USDC)
   2. `POST https://novacraft-x402-api-981337528602.us-central1.run.app/api/v1/token-risk-brief` (`$0.02` USDC)
@@ -117,6 +118,56 @@ curl -sS -X POST https://novacraft-x402-api-981337528602.us-central1.run.app/mcp
 curl -i -X POST https://novacraft-x402-api-981337528602.us-central1.run.app/api/v1/ddl-lock-audit \
   -H "Content-Type: application/json" \
   -d '{"sql":"CREATE INDEX idx_orders_user_id ON orders (user_id);","dialect":"pg"}'
+```
+
+### Sample request and response pairs / 输入与输出样例
+
+These response excerpts came from local analyzer runs with synthetic input. A live REST request uses an x402 v2 client and an accepted payment to receive the full JSON response.
+
+#### PostgreSQL index migration (`POST /api/v1/ddl-lock-audit`)
+
+Request
+
+```json
+{
+  "dialect": "pg",
+  "tableRows": 10000000,
+  "qps": 800,
+  "sql": "CREATE INDEX idx_orders_user_id ON orders (user_id);"
+}
+```
+
+Response excerpt
+
+```json
+{
+  "ok": true,
+  "deterministic": true,
+  "analysis": { "dialect": "pg", "verdict": "BLOCK_DEPLOY", "safetyScore": 56, "counts": { "total": 2 } }
+}
+```
+
+#### SaaS dependency license audit (`POST /api/v1/sbom-license-audit`)
+
+Request
+
+```json
+{
+  "filenameHint": "package-lock.json",
+  "deploymentMode": "saas",
+  "lockfileContent": "{\"name\":\"sample-app\",\"lockfileVersion\":3,\"packages\":{\"node_modules/report-engine\":{\"version\":\"1.0.0\",\"license\":\"AGPL-3.0-only\"}}}"
+}
+```
+
+Response excerpt
+
+```json
+{
+  "ok": true,
+  "deterministic": true,
+  "analysis": { "status": "BLOCKED", "complianceScore": 65, "licenseContaminationCount": 1 },
+  "cycloneDxSummary": { "bomFormat": "CycloneDX", "specVersion": "1.5", "componentCount": 1 }
+}
 ```
 
 ---

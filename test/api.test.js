@@ -116,6 +116,65 @@ test("1. Free discovery routes (/health, /.well-known/x402.json, /) return 200 w
   }
 });
 
+test("OpenAPI and the agent guide document the existing paid routes and actual samples", async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const [apiRes, llmsRes, manifestRes, homepageRes] = await Promise.all([
+      fetch(`${baseUrl}/openapi.json`),
+      fetch(`${baseUrl}/llms.txt`),
+      fetch(`${baseUrl}/.well-known/x402`),
+      fetch(`${baseUrl}/`),
+    ]);
+    assert.equal(apiRes.status, 200);
+    assert.equal(llmsRes.status, 200);
+    assert.equal(homepageRes.status, 200);
+    assert.match(llmsRes.headers.get("content-type"), /^text\/plain; charset=utf-8$/i);
+
+    const api = await apiRes.json();
+    const llms = await llmsRes.text();
+    const homepage = await homepageRes.text();
+    const manifest = await manifestRes.json();
+    const origin = "https://novacraft-x402-api-981337528602.us-central1.run.app";
+    assert.equal(api.openapi, "3.1.0");
+    assert.equal(api.info.version, SERVER_VERSION);
+    assert.match(api.info["x-guidance"], /PAYMENT-REQUIRED/);
+    assert.deepEqual(api.servers, [{ url: origin }]);
+    assert.doesNotMatch(JSON.stringify(api) + llms + homepage, /YOUR_HOST/);
+    assert.match(homepage, /href="\/openapi\.json"/);
+    assert.match(homepage, /href="\/llms\.txt"/);
+    assert.deepEqual(Object.keys(api.paths), manifest.resources.map(({ path }) => path));
+
+    const summaries = new Set();
+    for (const { path, priceUsd, accepts } of manifest.resources) {
+      const operation = api.paths[path].post;
+      summaries.add(operation.summary);
+      assert.ok(operation.description);
+      assert.ok(operation.requestBody.content["application/json"].example);
+      assert.ok(operation.responses[200].content["application/json"].example);
+      assert.ok(operation.responses[402].headers["PAYMENT-REQUIRED"]);
+      assert.deepEqual(operation["x-payment-info"], {
+        price: { mode: "fixed", currency: "USD", amount: priceUsd.slice(1) },
+        protocols: [{ x402: { version: 2, accepts } }],
+      });
+      assert.ok(llms.includes(`${origin}${path}`));
+    }
+    assert.equal(summaries.size, 7);
+
+    for (const [path, analyzer] of [
+      ["/api/v1/ddl-lock-audit", analyzeDdlLockAudit],
+      ["/api/v1/sbom-license-audit", analyzeSbomLicenseAudit],
+    ]) {
+      const operation = api.paths[path].post;
+      const input = operation.requestBody.content["application/json"].example;
+      const documented = operation.responses[200].content["application/json"].example;
+      assert.partialDeepStrictEqual(analyzer(input), documented);
+    }
+    assert.match(llms, /BLOCK_DEPLOY/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("2. All 7 paid endpoints return live HTTP 402 with valid Base + Celo USDC payment-required headers and clean Bazaar schemas", async () => {
   const { server, baseUrl } = await startTestServer();
   try {
