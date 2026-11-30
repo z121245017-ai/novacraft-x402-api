@@ -146,27 +146,64 @@ test("OpenAPI and the agent guide document the existing paid routes and actual s
     assert.match(homepage, /Try the free browser sandbox/);
     assert.ok(homepage.includes(sandbox));
     assert.ok(homepage.indexOf(sandbox) < homepage.indexOf('<div class="grid">'));
+    const exampleStart = homepage.indexOf('id="apishield-example"');
+    assert.ok(exampleStart > homepage.indexOf(sandbox) && exampleStart < homepage.indexOf('<div class="grid">'));
+    const homepageExample = homepage.slice(exampleStart, homepage.indexOf("</section>", exampleStart));
+    assert.match(homepageExample, /href="https:\/\/z121245017-ai\.github\.io\/try\/#apishield"/);
+    assert.match(homepageExample, /maxLength 40, JSON and XML responses/);
+    assert.match(homepageExample, /maxLength 10, JSON response only/);
+    assert.match(homepageExample, /BLOCK_RELEASE.*2 breaking changes/);
+    assert.match(homepageExample, /INCONCLUSIVE \/ MANUAL_REVIEW/);
+    assert.match(homepageExample, /Compatibility score withheld/);
     assert.deepEqual(Object.keys(api.paths), manifest.resources.map(({ path }) => path));
 
     const summaries = new Set();
+    const descriptions = new Set();
+    const routingGuidance = new Set();
+    const guideLines = llms.split("\n");
+    const intentByPath = new Map([
+      ["/api/v1/solidity-triage", [/solidity/i, "sourceCode"]],
+      ["/api/v1/token-risk-brief", [/(liquidity|token risk)/i, "address"]],
+      ["/api/v1/video-storyboard", [/storyboard/i, "productName"]],
+      ["/api/v1/sbom-license-audit", [/(lockfile|sbom)/i, "lockfileContent"]],
+      ["/api/v1/openapi-breaking-diff", [/openapi/i, "baseSpec"]],
+      ["/api/v1/ddl-lock-audit", [/(DDL|database migration)/i, "sql"]],
+      ["/api/v1/bigint-json-schema", [/(bigint|int64)/i, "payloadContent"]],
+    ]);
     for (const { path, priceUsd, accepts } of manifest.resources) {
       const operation = api.paths[path].post;
       summaries.add(operation.summary);
-      assert.ok(operation.description);
-      assert.ok(operation.requestBody.content["application/json"].example);
+      descriptions.add(operation.description);
+      routingGuidance.add(operation["x-guidance"]);
+      const [intent, inputField] = intentByPath.get(path);
+      const request = operation.requestBody.content["application/json"];
+      assert.match(operation.summary, intent);
+      assert.match(operation.description, intent);
+      assert.ok(operation["x-guidance"].includes(inputField));
+      assert.equal(operation.requestBody.required, true);
+      assert.equal(request.schema.type, "object");
+      assert.ok(Object.hasOwn(request.schema.properties, inputField));
+      assert.ok(Object.hasOwn(request.example, inputField));
       assert.ok(operation.responses[200].content["application/json"].example);
       assert.ok(operation.responses[402].headers["PAYMENT-REQUIRED"]);
+      assert.deepEqual(operation.security, []);
       assert.deepEqual(operation["x-payment-info"], {
         price: { mode: "fixed", currency: "USD", amount: priceUsd.slice(1) },
         protocols: [{ x402: { version: 2, accepts } }],
       });
-      assert.ok(llms.includes(`${origin}${path}`));
+      const routeLine = guideLines.find((line) => line.includes("](" + origin + path + ")"));
+      assert.ok(routeLine?.includes(operation.summary));
+      assert.ok(routeLine.includes(operation.description));
+      assert.ok(routeLine.includes(operation["x-guidance"]));
     }
     assert.equal(summaries.size, 7);
+    assert.equal(descriptions.size, 7);
+    assert.equal(routingGuidance.size, 7);
 
     for (const [path, analyzer] of [
       ["/api/v1/ddl-lock-audit", analyzeDdlLockAudit],
       ["/api/v1/sbom-license-audit", analyzeSbomLicenseAudit],
+      ["/api/v1/openapi-breaking-diff", analyzeOpenapiBreakingDiff],
     ]) {
       const operation = api.paths[path].post;
       const input = operation.requestBody.content["application/json"].example;
@@ -174,6 +211,25 @@ test("OpenAPI and the agent guide document the existing paid routes and actual s
       assert.partialDeepStrictEqual(analyzer(input), documented);
     }
     assert.match(llms, /BLOCK_DEPLOY/);
+
+    const apiShield = api.paths["/api/v1/openapi-breaking-diff"].post;
+    const sample = apiShield.requestBody.content["application/json"].example;
+    const audit = analyzeOpenapiBreakingDiff(sample).analysis;
+    assert.equal(audit.verdict, "BLOCK_RELEASE");
+    assert.equal(audit.counts.breaking, 2);
+    assert.deepEqual(audit.findings.map(({ ruleId }) => ruleId).sort(), [
+      "MEDIA_TYPE_REMOVED",
+      "STRING_MAX_LENGTH_INCOMPATIBLE",
+    ]);
+    const reference = JSON.parse(sample.baseSpec);
+    reference.paths["/orders"].post.requestBody.content["application/json"].schema = {
+      $ref: "https://schemas.example.invalid/orders.json#/Order",
+    };
+    const referenceSpec = JSON.stringify(reference);
+    const manual = analyzeOpenapiBreakingDiff({ baseSpec: referenceSpec, headSpec: referenceSpec }).analysis;
+    assert.equal(manual.verdict, "INCONCLUSIVE");
+    assert.equal(manual.reviewStatus, "MANUAL_REVIEW");
+    assert.equal(manual.compatibilityScore, null);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

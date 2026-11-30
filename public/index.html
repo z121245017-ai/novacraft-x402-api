@@ -15,6 +15,19 @@
     .sandbox-link:hover { background: #7dd3fc; }
     .sandbox-link:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
     .sandbox-note { color: var(--muted); margin: 8px 0 24px; font-size: 14px; }
+    .contract-example { margin: 0 0 24px; }
+    .contract-example h2 { margin: 0 0 6px; font-size: 22px; }
+    .example-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+    .example-header a { font-size: 14px; }
+    .example-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .card.example-panel { padding: 14px 16px; font-size: 14px; }
+    .example-panel h3, .example-panel p { margin: 0; }
+    .example-panel h3 { margin-bottom: 6px; font-size: 15px; }
+    .example-panel code { overflow-wrap: anywhere; }
+    .example-panel .example-result { margin-top: 8px; font-weight: 700; }
+    .example-result.block { color: #fda4af; }
+    .example-result.review { color: #fcd34d; }
+    @media (max-width: 620px) { .example-panels { grid-template-columns: 1fr; } }
     .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
     .price { color: var(--green); font-weight: 700; font-size: 18px; }
@@ -32,6 +45,27 @@
 
     <a class="sandbox-link" href="https://z121245017-ai.github.io/try/">Try the free browser sandbox</a>
     <p class="sandbox-note">Run sample audits in your browser without uploading your files.</p>
+
+    <section class="contract-example" id="apishield-example" aria-labelledby="apishield-example-title">
+      <div class="example-header">
+        <h2 id="apishield-example-title">ApiShield release check</h2>
+        <a href="https://z121245017-ai.github.io/try/#apishield">Run both samples in ApiShield</a>
+      </div>
+      <div class="example-panels">
+        <article class="card example-panel">
+          <h3>Sample change to <code>POST /orders</code></h3>
+          <p><strong>Before</strong> · <code>name</code> maxLength 40, JSON and XML responses</p>
+          <p><strong>After</strong> · maxLength 10, JSON response only</p>
+          <p class="example-result block"><code>BLOCK_RELEASE</code> · 2 breaking changes</p>
+        </article>
+        <article class="card example-panel">
+          <h3>Sample with an external schema</h3>
+          <p>An external <code>$ref</code> leaves the contract comparison incomplete.</p>
+          <p class="example-result review"><code>INCONCLUSIVE / MANUAL_REVIEW</code></p>
+          <p>Compatibility score withheld until the reference is resolved.</p>
+        </article>
+      </div>
+    </section>
 
     <div class="grid">
       <div class="card">

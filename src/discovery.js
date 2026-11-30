@@ -1,5 +1,66 @@
 const PUBLIC_ORIGIN = "https://novacraft-x402-api-981337528602.us-central1.run.app";
 
+const ROUTE_DISCOVERY = {
+  solidity_triage: {
+    summary: "Triage Solidity source for smart contract risks",
+    description: "Scan Solidity source code for security findings and remediation priorities before contract review.",
+    "x-guidance": "Send sourceCode and, if known, contractName. Use the findings to prioritize a manual code review.",
+  },
+  token_risk_brief: {
+    summary: "Check token liquidity and trading risk by address",
+    description: "Summarize live liquidity, concentration, honeypot and tax indicators from available market and token telemetry.",
+    "x-guidance": "Send chain and address for the token. Check whether security telemetry was available before using the verdict.",
+  },
+  video_storyboard: {
+    summary: "Storyboard a four-scene product launch video",
+    description: "Turn product details into a timed storyboard with scene prompts, captions, and a music brief.",
+    "x-guidance": "Send productName with the tagline, features, audience, or desired duration. Use the plan as input to video production.",
+  },
+  sbom_license_audit: {
+    summary: "Audit lockfile licenses and generate a CycloneDX SBOM",
+    description: "Check npm, pnpm, Cargo, or uv lockfiles for restrictive dependency licenses and install hooks.",
+    "x-guidance": "Send lockfileContent and include filenameHint and deploymentMode when known. Review flagged dependencies and hooks before release.",
+  },
+  openapi_breaking_diff: {
+    summary: "Diff OpenAPI contracts for breaking changes",
+    description: "Compare baseline and candidate OpenAPI contracts or JSON payload shapes to identify client-breaking changes and recommend a SemVer bump.",
+    "x-guidance": "Send baseSpec and headSpec, or beforeJson and afterJson for payload mode. Bundle external references first. INCONCLUSIVE with MANUAL_REVIEW requires a follow-up review before release.",
+  },
+  ddl_lock_audit: {
+    summary: "Predict database migration locks and table rewrites",
+    description: "Analyze PostgreSQL or MySQL DDL for lock queues, full table rewrites, and staged migration options.",
+    "x-guidance": "Send sql for the migration. Include dialect, tableRows, and qps when known to contextualize deployment risk.",
+  },
+  bigint_json_schema: {
+    summary: "Detect BigInt precision loss and infer schemas from JSON",
+    description: "Inspect raw JSON or JSONL for int64 precision loss and Snowflake IDs. Infer schemas for TypeScript, Zod, Go, PostgreSQL, or JSON Schema.",
+    "x-guidance": "Send the raw payloadContent text so integer digits are preserved. Specify targets to generate only the declarations you need.",
+  },
+};
+
+function ordersContract(version, maxLength, includeXml) {
+  const content = { "application/json": { schema: { type: "object" } } };
+  if (includeXml) content["application/xml"] = { schema: { type: "string" } };
+  return JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Sample Orders API", version },
+    paths: {
+      "/orders": {
+        post: {
+          requestBody: {
+            content: {
+              "application/json": {
+                schema: { type: "object", properties: { name: { type: "string", maxLength } } },
+              },
+            },
+          },
+          responses: { 200: { description: "Accepted", content } },
+        },
+      },
+    },
+  });
+}
+
 // Synthetic inputs and selected fields captured from local analyzer runs.
 const EXAMPLES = {
   solidity_triage: {
@@ -58,8 +119,8 @@ const EXAMPLES = {
   },
   openapi_breaking_diff: {
     input: {
-      baseSpec: '{"openapi":"3.0.3","paths":{"/v1/orders":{"get":{"responses":{"200":{"description":"Orders"}}}}}}',
-      headSpec: '{"openapi":"3.0.3","paths":{}}',
+      baseSpec: ordersContract("1.0.0", 40, true),
+      headSpec: ordersContract("1.1.0", 10, false),
       sunsetDate: "2027-06-01",
     },
     output: {
@@ -68,8 +129,8 @@ const EXAMPLES = {
       analysis: {
         semverRecommendation: "MAJOR",
         verdict: "BLOCK_RELEASE",
-        counts: { breaking: 1 },
-        topHazard: { ruleId: "ENDPOINT_OR_METHOD_REMOVED", method: "GET", path: "/v1/orders" },
+        counts: { breaking: 2 },
+        topHazard: { ruleId: "STRING_MAX_LENGTH_INCOMPATIBLE", method: "POST", path: "/orders" },
       },
     },
   },
@@ -125,13 +186,13 @@ export function buildPublicDiscovery({ serviceBaseUrl, version, endpoints, route
     const { method, path, amountAtomic } = endpoint;
     const tool = path.split("/").at(-1).replaceAll("-", "_");
     const example = EXAMPLES[tool];
+    const discovery = ROUTE_DISCOVERY[tool];
     const route = routes[`${method} ${path}`];
     const price = route.accepts[0].price;
     paths[path] = {
       [method.toLowerCase()]: {
         operationId: tool,
-        summary: route.serviceName,
-        description: route.description,
+        ...discovery,
         security: [],
         requestBody: {
           required: true,
@@ -158,7 +219,7 @@ export function buildPublicDiscovery({ serviceBaseUrl, version, endpoints, route
         },
       },
     };
-    lines.push(`- [${route.serviceName}](${origin}${path}) — ${method}, ${price} USDC per call. ${route.description}`);
+    lines.push(`- [${discovery.summary}](${origin}${path}) — ${method}, ${price} USDC per call. ${discovery.description} ${discovery["x-guidance"]}`);
   }
 
   const ddl = EXAMPLES.ddl_lock_audit;
