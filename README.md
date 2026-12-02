@@ -197,3 +197,7 @@ npm test
 - **Maintainer**: `@z121245017-ai`
 - **Email**: `z121245017@gmail.com`
 - **GitHub**: https://github.com/z121245017-ai/novacraft-x402-api
+
+## Listed on PayAPI Market
+
+- **PayAPI Market Directory (0% fee x402 listing)**: [https://payapi.market/api/novacraft-devsecops-web3-verification-x402-api-2b4a2d11](https://payapi.market/api/novacraft-devsecops-web3-verification-x402-api-2b4a2d11)
