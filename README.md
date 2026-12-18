@@ -3,6 +3,8 @@
 [![NovaCraft x402 API MCP Server](https://glama.ai/mcp/servers/z121245017-ai/novacraft-x402-api/badges/score.svg)](https://glama.ai/mcp/servers/z121245017-ai/novacraft-x402-api)
 [![NovaCraft x402 API MCP Connector](https://glama.ai/mcp/connectors/app.run.us-central1.novacraft-x402-api-981337528602/nova-craft-x402-api/badges/score.svg)](https://glama.ai/mcp/connectors/app.run.us-central1.novacraft-x402-api-981337528602/nova-craft-x402-api)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-z121245017-ai-novacraft-x402-api-45c43e52/badge.svg)](https://www.tensorblock.co/mcp/servers/github-z121245017-ai-novacraft-x402-api-45c43e52)
+
 > - **Interactive Browser Sandbox (6 Tools, Zero Upload)**: **[https://z121245017-ai.github.io/try/](https://z121245017-ai.github.io/try/)** — Free in-browser trial (`connect-src 'none'`) for the `LockShield`, `JsonSafe`, `ZeroLock`, `SeedMask`, `QrVault`, and `PdfVault/PixelVault` engines behind our DevSecOps routes.
 > - **Pay-Per-Call vs Offline Pro License**: Call this gateway on demand at `$0.02–$0.05` `USDC`/request (Base & Celo), or unlock unlimited air-gapped single-file HTML Pro studios for local team workstations.
 > - **Self-Serve Commercial Checkout**: Unlock single offline Pro studios (`$6.90–$9.90`) or the **8-in-1 Offline Developer Suite (`$29.00`)** via Base `USDC` / BSC `USDT` at **[https://z121245017-ai.github.io/try/](https://z121245017-ai.github.io/try/)**.
